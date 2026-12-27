@@ -1,0 +1,106 @@
+name: Build ChessReview Android APK
+
+on:
+  push:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-apk:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Setup Android SDK & NDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install Android NDK 27 & CMake
+        run: |
+          sdkmanager --install "ndk;27.0.12077973" "platforms;android-35" "build-tools;35.0.0" "cmake;3.22.1"
+
+      - name: Clone Stockfish 19 + fetch NNUE net
+        run: |
+          rm -rf Vendor/stockfish
+          git clone --depth 1 --branch sf_19 https://github.com/official-stockfish/Stockfish.git Vendor/stockfish
+          cd Vendor/stockfish/src && make net && ls -lh *.nnue
+
+      - name: Cross-compile Stockfish 19 for Android arm64-v8a -> libstockfish.a
+        run: |
+          cd Vendor/stockfish/src
+          TOOLCHAIN="$ANDROID_HOME/ndk/27.0.12077973/toolchains/llvm/prebuilt/linux-x86_64"
+          CXX="$TOOLCHAIN/bin/aarch64-linux-android26-clang++"
+          AR="$TOOLCHAIN/bin/llvm-ar"
+          FLAGS="-std=c++17 -O3 -DNDEBUG -fno-exceptions -fPIC \
+                 -DUSE_PTHREADS -DIS_64BIT -DUSE_POPCNT -DUSE_NEON=8 \
+                 -I. -w"
+          set -e
+          find . -name '*.cpp' ! -path './universal/*' ! -name 'main.cpp' -print0 | \
+            xargs -0 -P 4 -I {} $CXX $FLAGS -c {} -o {}.o
+          $AR rcs ../libstockfish.a $(find . -name '*.cpp.o')
+          ls -lh ../libstockfish.a
+
+      - name: Setup Gradle 8.9
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+
+      - name: Generate Release Signing Keystore
+        run: |
+          keytool -genkeypair -v \
+            -keystore release.jks \
+            -alias chessreview \
+            -keyalg RSA -keysize 2048 -validity 10000 \
+            -storepass chessreview123 -keypass chessreview123 \
+            -dname "CN=ChessReview,O=OpenSource,C=TR"
+
+      - name: Build Signed Release APK
+        env:
+          KEYSTORE_FILE: ${{ github.workspace }}/release.jks
+          KEYSTORE_PASS: chessreview123
+          KEY_ALIAS: chessreview
+          KEY_PASS: chessreview123
+        run: |
+          gradle assembleRelease --no-daemon --stacktrace
+          cp app/build/outputs/apk/release/app-release.apk ChessReview-Android.apk
+          ls -lh ChessReview-Android.apk
+
+      - name: Upload APK Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ChessReview-Android-APK
+          path: ChessReview-Android.apk
+
+      - name: Create Release Notes
+        run: |
+          cat << 'EOF' > release_notes.md
+          ### ChessReview Android v1.${{ github.run_number }} (Stockfish 19)
+
+          > **Unofficial & Free:** Independent open-source project (GPL v3), not affiliated with Chess.com.
+          > **Resmi Değildir & Ücretsizdir:** Bağımsız açık kaynaklı (GPL v3) projedir, Chess.com ile bağlantısı yoktur.
+
+          #### What's New / Yenilikler & Düzeltmeler
+          - **EN:** Initial Android release with bundled Stockfish 19 (`sf_19` + NNUE, `arm64-v8a`), Chess.com PubAPI sync, Share-sheet PGN receiver, clipboard auto-detect, WorkManager match notifications, move classifications (`!!` to `??`), accuracy scores, Follow-Up lines, and live Explore mode.
+          - **TR:** Gömülü Stockfish 19 (`sf_19` + NNUE, `arm64-v8a`), Chess.com PubAPI maç çekme, Paylaş menüsü ile PGN alma, pano algılama, WorkManager arka plan bildirimleri, hamle sınıflandırma (`!!` – `??`), doğruluk yüzdesi, En İyi Devam yolu ve Alternatif Hamle moduyla ilk Android sürümü.
+
+          #### Install / Kurulum
+          Download `ChessReview-Android.apk` and open it on your Android device (Android 8.0+ / `arm64-v8a`). See [HOW_TO_USE.md](https://github.com/ldmraerher/chess-review-android/blob/main/HOW_TO_USE.md) / [HOW_TO_USE.tr.md](https://github.com/ldmraerher/chess-review-android/blob/main/HOW_TO_USE.tr.md).
+          EOF
+
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v1.${{ github.run_number }}
+          name: ChessReview Android v1.${{ github.run_number }} (Stockfish 19)
+          body_path: release_notes.md
+          files: ChessReview-Android.apk

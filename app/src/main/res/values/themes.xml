@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.ChessReview" parent="android:Theme.Material.NoActionBar">
+        <item name="android:statusBarColor">#FF252320</item>
+        <item name="android:navigationBarColor">#FF1C1B18</item>
+    </style>
+</resources>
