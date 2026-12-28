@@ -36,9 +36,9 @@ fun EvalBarView(eval: EngineEval, flipped: Boolean, modifier: Modifier = Modifie
 
     Box(
         modifier = modifier
-            .width(24.dp)
+            .width(18.dp)
             .clip(RoundedCornerShape(4.dp))
-            .border(1.dp, Color.White.opacityCompat(0.12f), RoundedCornerShape(4.dp))
+            .border(0.8.dp, Color.White.copy(alpha = 0.14f), RoundedCornerShape(4.dp))
     ) {
         Column(Modifier.fillMaxSize()) {
             if (flipped) {
@@ -56,7 +56,7 @@ fun EvalBarView(eval: EngineEval, flipped: Boolean, modifier: Modifier = Modifie
         Text(
             text = eval.formattedLabel,
             color = textColor,
-            fontSize = 8.sp,
+            fontSize = 7.sp,
             fontWeight = FontWeight.Bold,
             fontFamily = FontFamily.Monospace,
             maxLines = 1,
@@ -77,10 +77,10 @@ fun EvalGraphView(
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .height(68.dp)
-            .clip(RoundedCornerShape(8.dp))
+            .height(82.dp)
+            .clip(RoundedCornerShape(10.dp))
             .background(Color(0xFF23211E))
-            .border(1.dp, Color.White.opacityCompat(0.10f), RoundedCornerShape(8.dp))
+            .border(1.dp, Color.White.copy(alpha = 0.10f), RoundedCornerShape(10.dp))
             .pointerInput(moves.size) {
                 detectTapGestures { offset ->
                     if (moves.isEmpty()) return@detectTapGestures
@@ -126,7 +126,7 @@ fun EvalGraphView(
                 }
                 drawPath(
                     path = path,
-                    brush = Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.88f), Color.White.copy(alpha = 0.50f)))
+                    brush = Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.90f), Color.White.copy(alpha = 0.50f)))
                 )
 
                 for (m in moves) {
@@ -139,8 +139,8 @@ fun EvalGraphView(
                     ) {
                         val x = w * (m.ply + 1).toFloat() / total.toFloat()
                         val y = h * (1f - m.evalAfter.barWhiteFraction.toFloat())
-                        drawCircle(color = Color.White, radius = 5.5f, center = Offset(x, y))
-                        drawCircle(color = m.classification.color, radius = 4.2f, center = Offset(x, y))
+                        drawCircle(color = Color.White, radius = 6f, center = Offset(x, y))
+                        drawCircle(color = m.classification.color, radius = 4.6f, center = Offset(x, y))
                     }
                 }
 
@@ -156,5 +156,3 @@ fun EvalGraphView(
         }
     }
 }
-
-private fun Color.opacityCompat(alpha: Float): Color = copy(alpha = alpha)

@@ -89,8 +89,8 @@ jobs:
           > **Resmi Değildir & Ücretsizdir:** Bağımsız açık kaynaklı (GPL v3) projedir, Chess.com ile bağlantısı yoktur.
 
           #### What's New / Yenilikler & Düzeltmeler
-          - **EN:** Initial Android release with bundled Stockfish 19 (`sf_19` + NNUE, `arm64-v8a`), Chess.com PubAPI sync, Share-sheet PGN receiver, clipboard auto-detect, WorkManager match notifications, move classifications (`!!` to `??`), accuracy scores, Follow-Up lines, and live Explore mode.
-          - **TR:** Gömülü Stockfish 19 (`sf_19` + NNUE, `arm64-v8a`), Chess.com PubAPI maç çekme, Paylaş menüsü ile PGN alma, pano algılama, WorkManager arka plan bildirimleri, hamle sınıflandırma (`!!` – `??`), doğruluk yüzdesi, En İyi Devam yolu ve Alternatif Hamle moduyla ilk Android sürümü.
+          - **EN:** Enlarged modern chessboard with slim eval bar, added **Next Key Moment** navigation (auto-skips routine moves), **Retry Move** with hints, auto-scrolling horizontal move ribbon, dedicated Summary & Graph bottom sheet, and faster opening-book evaluation.
+          - **TR:** Büyütülmüş modern tahta ve ince eval çubuğu, sıradan hamleleri otomatik atlayan **Sonraki Kritik An** geçişi, hatalarda ipuçlu **Tekrar Dene** modu, yatay hamle şeridi, Özet & Grafik penceresi ve daha hızlı açılış analizi eklendi.
 
           #### Install / Kurulum
           Download `ChessReview-Android.apk` and open it on your Android device (Android 8.0+ / `arm64-v8a`). See [HOW_TO_USE.md](https://github.com/ldmraerher/chess-review-android/blob/main/HOW_TO_USE.md) / [HOW_TO_USE.tr.md](https://github.com/ldmraerher/chess-review-android/blob/main/HOW_TO_USE.tr.md).

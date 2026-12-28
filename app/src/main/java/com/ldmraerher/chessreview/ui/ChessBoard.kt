@@ -12,6 +12,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -34,6 +35,7 @@ data class BoardArrow(
 
 @Composable
 fun ChessBoardView(
+    boardSize: Dp,
     position: ChessPosition,
     fenKey: String,
     theme: BoardTheme,
@@ -41,6 +43,7 @@ fun ChessBoardView(
     lastMove: ChessMove?,
     badgeSquare: Int?,
     badgeClassification: MoveClassification?,
+    hintSquare: Int?,
     arrows: List<BoardArrow>,
     interactiveEnabled: Boolean,
     onUserMove: (ChessMove) -> Unit,
@@ -59,15 +62,15 @@ fun ChessBoardView(
         if (position.isInCheck(position.sideToMove)) position.kingSquare(position.sideToMove) else null
     }
 
-    BoxWithConstraints(
+    val sqSize: Dp = boardSize / 8f
+    val sqPx = with(LocalDensity.current) { sqSize.toPx() }
+
+    Box(
         modifier = modifier
-            .aspectRatio(1f)
+            .size(boardSize)
+            .shadow(8.dp, RoundedCornerShape(6.dp))
             .clip(RoundedCornerShape(6.dp))
     ) {
-        val boardSize = minOf(maxWidth, maxHeight)
-        val sqSize: Dp = boardSize / 8f
-        val sqPx = with(LocalDensity.current) { sqSize.toPx() }
-
         Column(modifier = Modifier.size(boardSize)) {
             for (vRow in 0..7) {
                 Row(modifier = Modifier.height(sqSize)) {
@@ -76,6 +79,7 @@ fun ChessBoardView(
                         val isLight = ((sq % 8) + (sq / 8)) % 2 == 1
                         val isLast = lastMove?.from == sq || lastMove?.to == sq
                         val isSelected = selectedSquare == sq
+                        val isHint = hintSquare == sq
                         val isChecked = kingInCheckSq == sq
                         val isLegalDest = legalFromSelected.any { it.to == sq }
                         val piece = position.squares[sq]
@@ -107,6 +111,14 @@ fun ChessBoardView(
                             }
                             if (isSelected) {
                                 Box(Modifier.fillMaxSize().background(Color(0xFFFAD840).copy(alpha = 0.55f)))
+                            }
+                            if (isHint) {
+                                Box(
+                                    Modifier
+                                        .fillMaxSize()
+                                        .background(Color(0xFF81B64C).copy(alpha = 0.28f))
+                                        .border(2.5.dp, Color(0xFF81B64C))
+                                )
                             }
                             if (isChecked) {
                                 Box(
@@ -144,7 +156,7 @@ fun ChessBoardView(
                                     Box(
                                         Modifier
                                             .fillMaxSize(0.88f)
-                                            .border(3.dp, Color.Black.copy(alpha = 0.25f), CircleShape)
+                                            .border(3.dp, Color.Black.copy(alpha = 0.26f), CircleShape)
                                     )
                                 } else {
                                     Box(
@@ -161,7 +173,6 @@ fun ChessBoardView(
             }
         }
 
-        // Vector Arrows
         if (arrows.isNotEmpty()) {
             Canvas(modifier = Modifier.size(boardSize)) {
                 for (arrow in arrows) {
@@ -195,7 +206,6 @@ fun ChessBoardView(
             }
         }
 
-        // Destination square classification badge
         if (badgeSquare != null && badgeClassification != null) {
             val f = badgeSquare % 8
             val r = badgeSquare / 8
@@ -223,7 +233,6 @@ fun ChessBoardView(
             }
         }
 
-        // Promotion picker
         pendingPromo?.let { (fromSq, toSq) ->
             Box(
                 modifier = Modifier

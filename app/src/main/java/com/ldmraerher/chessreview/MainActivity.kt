@@ -32,8 +32,8 @@ class MainActivity : ComponentActivity() {
             MaterialTheme(
                 colorScheme = darkColorScheme(
                     primary = Color(0xFF81B64C),
-                    background = Color(0xFF252320),
-                    surface = Color(0xFF302E2B)
+                    background = Color(0xFF1E1D1A),
+                    surface = Color(0xFF2D2B28)
                 )
             ) {
                 val activeGame by viewModel.activeGame.collectAsState()
@@ -50,9 +50,9 @@ class MainActivity : ComponentActivity() {
                     )
                 } else {
                     Scaffold(
-                        containerColor = Color(0xFF252320),
+                        containerColor = Color(0xFF1E1D1A),
                         bottomBar = {
-                            NavigationBar(containerColor = Color(0xFF1C1B18)) {
+                            NavigationBar(containerColor = Color(0xFF171614)) {
                                 NavigationBarItem(
                                     selected = selectedTab == 0,
                                     onClick = { selectedTab = 0 },

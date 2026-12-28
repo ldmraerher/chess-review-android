@@ -4,8 +4,16 @@ All notable changes, bug fixes, and improvements for **ChessReview Android** are
 
 ---
 
+## v1.1 — Modern Review UI, Key Moments & Retry Mode
+
+### Improvements / İyileştirmeler
+- **EN:** Enlarged chessboard with slim eval bar, added **Next Key Moment** navigation (auto-skips routine book/good moves), **Retry Move** mode with hints for mistakes/blunders, auto-scrolling move ribbon, dedicated **Summary & Graph** bottom sheet, and faster opening evaluation.
+- **TR:** Tahta büyütülüp ince değerlendirme çubuğuyla modernleştirildi; sıradan hamleleri otomatik atlayan **Sonraki Kritik An** geçişi, hatalarda ipuçlu **Tekrar Dene** modu, yatay kayan hamle şeridi, **Özet & Grafik** alt penceresi ve daha hızlı açılış analizi eklendi.
+
+---
+
 ## v1.0 — Initial Public Release
 
 ### Features / Özellikler
-- **EN:** Initial Android release powered by native Stockfish 19 (`sf_19` + NNUE, `arm64-v8a` JNI), Chess.com PubAPI sync, Android Share-sheet PGN receiver, clipboard auto-detect, `.pgn` file opening, `WorkManager` background notifications, move classifications (`!!` to `??`), accuracy percentages, touch-scrubbable eval graph, Follow-Up line viewer, live Explore mode, and full English & Turkish localization.
-- **TR:** Yerel Stockfish 19 (`sf_19` + NNUE, `arm64-v8a` JNI), Chess.com PubAPI maç çekme, Android Paylaş menüsü ile PGN alma, pano algılama, `.pgn` dosya açma, `WorkManager` arka plan bildirimleri, hamle sınıflandırma (`!!` – `??`), doğruluk yüzdesi, etkileşimli değerlendirme grafiği, En İyi Devam yolu, Alternatif Hamle modu ve tam Türkçe & İngilizce dil desteğiyle ilk sürüm.
+- **EN:** Initial Android release powered by native Stockfish 19 (`sf_19` + NNUE, `arm64-v8a` JNI), Chess.com PubAPI sync, Share-sheet PGN receiver, clipboard auto-detect, `.pgn` file opening, `WorkManager` notifications, move classifications (`!!` to `??`), accuracy percentages, eval graph, Follow-Up viewer, live Explore mode, and EN/TR localization.
+- **TR:** Yerel Stockfish 19 (`sf_19` + NNUE, `arm64-v8a` JNI), Chess.com PubAPI maç çekme, Paylaş menüsü ile PGN alma, pano algılama, `.pgn` açma, `WorkManager` bildirimleri, hamle sınıflandırma (`!!` – `??`), doğruluk yüzdesi, grafik, En İyi Devam yolu ve tam TR/EN dil desteğiyle ilk sürüm.

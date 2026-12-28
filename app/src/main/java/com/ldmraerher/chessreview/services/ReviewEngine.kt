@@ -137,8 +137,12 @@ class ReviewEngine {
                     val posBefore = ChessPosition(step.fenBefore)
                     val posAfter = ChessPosition(step.fenAfter)
 
+                    val isEarlyBook = (idx < 8) && (matchedOp != null)
+                    val stepDepth = if (isEarlyBook) minOf(depth, 9) else depth
+                    val stepTime = if (isEarlyBook) 300 else 1200
+
                     val afterRaw = withContext(engineDispatcher) {
-                        StockfishBridge.analyzeFen(step.fenAfter, depth, 1200, 3)
+                        StockfishBridge.analyzeFen(step.fenAfter, stepDepth, stepTime, 3)
                     }
                     if (!isActive) { deferred.complete(null); return@launch }
 
