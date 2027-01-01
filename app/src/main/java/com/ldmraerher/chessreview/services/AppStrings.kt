@@ -30,12 +30,12 @@ class L10n(val isTR: Boolean) {
     val fetchBtn: String get() = if (isTR) "Getir" else "Fetch"
     val emptyTitle: String get() = if (isTR) "Sınırsız Oyun İncelemesi" else "Unlimited Game Review"
     val emptyDesc: String get() = if (isTR)
-        "Chess.com kullanıcı adını girip maçlarını çekebilir ya da PGN yapıştırarak/paylaşarak Stockfish 19 ile sınırsız analiz yapabilirsin."
+        "Chess.com kullanıcı adını girip maçlarını çekebilir, Paylaş menüsünden ChessReview'u seçebilir veya PGN/link yapıştırarak Stockfish 19 ile sınırsız analiz yapabilirsin."
     else
-        "Enter your Chess.com username to pull recent games, or paste/share a PGN for unlimited on-device Stockfish 19 reviews."
+        "Enter your Chess.com username, choose ChessReview from Share menu, or paste a PGN/game link for unlimited on-device Stockfish 19 reviews."
     val tapToReview: String get() = if (isTR) "İncelemek için dokun →" else "Tap to review →"
     val deleteGame: String get() = if (isTR) "Maçı Sil" else "Delete Game"
-    val clipboardDetected: String get() = if (isTR) "Panoda PGN algılandı" else "PGN detected on clipboard"
+    val clipboardDetected: String get() = if (isTR) "Panoda maç/PGN algılandı" else "Game/PGN detected on clipboard"
     val clipboardSub: String get() = if (isTR) "Stockfish 19 ile hemen incele." else "Review immediately with Stockfish 19."
     val analyzeNow: String get() = if (isTR) "İncele" else "Review"
 
@@ -75,14 +75,20 @@ class L10n(val isTR: Boolean) {
     val undo: String get() = if (isTR) "Geri Al" else "Undo"
     val calculating: String get() = if (isTR) "Hesaplanıyor..." else "Evaluating..."
 
-    val importTitle: String get() = if (isTR) "PGN İçe Aktar" else "Import PGN"
+    val importTitle: String get() = if (isTR) "PGN veya Bağlantı Aktar" else "Import PGN or Link"
     val importDesc: String get() = if (isTR)
-        "Chess.com veya Lichess'ten kopyaladığın PGN metnini yapıştır. Analiz cihaz içinde ücretsiz çalışır."
+        "Chess.com maç bağlantısını (https://www.chess.com/game/...) veya PGN metnini yapıştır. Analiz cihaz içinde ücretsiz çalışır."
     else
-        "Paste a PGN copied from Chess.com or Lichess. All analysis runs locally on your device."
+        "Paste a Chess.com game URL (https://www.chess.com/game/...) or PGN text. All analysis runs locally on your device."
     val pasteFromClip: String get() = if (isTR) "Panodan Yapıştır" else "Paste Clipboard"
     val close: String get() = if (isTR) "Kapat" else "Close"
-    val invalidPGN: String get() = if (isTR) "Geçerli hamle veya PGN algılanamadı." else "No valid chess moves or PGN found."
+    val invalidPGN: String get() = if (isTR) "Geçerli PGN veya Chess.com maç bağlantısı algılanamadı." else "No valid PGN or Chess.com game link found."
+    val steppingStatus: String get() = if (isTR) "İlerleniyor... (Dokun = Geç)" else "Stepping... (Tap = Skip)"
+    val moveSpeedLabel: String get() = if (isTR) "Hamle Oynama Hızı" else "Move Playback Speed"
+    val moveSpeedFooter: String get() = if (isTR)
+        "Sonraki Kritik An'a geçerken taşların hamle hamle oynama hızını belirler."
+    else
+        "Controls piece movement and step-by-step speed when advancing to key moments."
 
     val accountSection: String get() = if (isTR) "Chess.com Hesabı" else "Chess.com Account"
     val usernamePlaceholder: String get() = if (isTR) "Kullanıcı Adı" else "Username"

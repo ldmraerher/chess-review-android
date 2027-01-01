@@ -7,9 +7,11 @@ import android.content.Intent
 import android.net.Uri
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import android.os.Build
 import com.ldmraerher.chessreview.chess.BoardTheme
 import com.ldmraerher.chessreview.chess.ChessGameRecord
 import com.ldmraerher.chessreview.chess.PGNParser
+import com.ldmraerher.chessreview.chess.PlaybackSpeed
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -49,6 +51,12 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
 
     private val _clipboardAutoDetect = MutableStateFlow(prefs.getBoolean("clipboardAutoDetect", true))
     val clipboardAutoDetect: StateFlow<Boolean> = _clipboardAutoDetect.asStateFlow()
+
+    private val _playbackSpeed = MutableStateFlow(
+        PlaybackSpeed.entries.firstOrNull { it.code == prefs.getString("playbackSpeed", PlaybackSpeed.NORMAL.code) }
+            ?: PlaybackSpeed.NORMAL
+    )
+    val playbackSpeed: StateFlow<PlaybackSpeed> = _playbackSpeed.asStateFlow()
 
     private val _games = MutableStateFlow<List<ChessGameRecord>>(emptyList())
     val games: StateFlow<List<ChessGameRecord>> = _games.asStateFlow()
@@ -112,6 +120,11 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     fun setClipboardAutoDetect(enabled: Boolean) {
         _clipboardAutoDetect.value = enabled
         prefs.edit().putBoolean("clipboardAutoDetect", enabled).apply()
+    }
+
+    fun setPlaybackSpeed(speed: PlaybackSpeed) {
+        _playbackSpeed.value = speed
+        prefs.edit().putString("playbackSpeed", speed.code).apply()
     }
 
     fun fetchGames(openLatestImmediately: Boolean = false) {
@@ -199,12 +212,53 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         saveCache()
     }
 
+    fun importFromInput(rawText: String, openImmediately: Boolean = true) {
+        val trimmed = rawText.trim()
+        if (trimmed.isEmpty()) return
+        val isTR = l10n.isTR
+
+        if (PGNParser.parse(trimmed) != null || looksLikePGN(trimmed)) {
+            importPGN(trimmed, openImmediately = openImmediately)
+            return
+        }
+
+        if (ChessComApi.extractChessComGameURL(trimmed) != null) {
+            viewModelScope.launch {
+                _isLoadingGames.value = true
+                _errorMessage.value = null
+                try {
+                    val rec = ChessComApi.fetchGameFromSharedText(trimmed, _username.value, isTR)
+                    val existing = _games.value.firstOrNull { it.id == rec.id }
+                    if (existing != null) {
+                        _isLoadingGames.value = false
+                        if (openImmediately) openAndAnalyze(existing)
+                        return@launch
+                    }
+                    _games.value = listOf(rec) + _games.value
+                    saveCache()
+                    _isLoadingGames.value = false
+                    if (openImmediately) openAndAnalyze(rec)
+                } catch (_: Exception) {
+                    _isLoadingGames.value = false
+                    _errorMessage.value = if (isTR) {
+                        "Chess.com bağlantısı alınamadı. Maç henüz arşivlenmemişse PGN olarak kopyalayıp yapıştırabilirsiniz."
+                    } else {
+                        "Could not load Chess.com game link. Try sharing/copying the PGN if the match just finished."
+                    }
+                }
+            }
+            return
+        }
+
+        _errorMessage.value = l10n.invalidPGN
+    }
+
     fun checkClipboardForPGN() {
         if (!_clipboardAutoDetect.value) return
         val cm = getApplication<Application>().getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager ?: return
         val text = cm.primaryClip?.getItemAt(0)?.coerceToText(getApplication())?.toString()?.trim() ?: return
         if (text.isEmpty() || text == lastIgnoredClipText) return
-        if (looksLikePGN(text)) {
+        if (looksLikePGN(text) || ChessComApi.extractChessComGameURL(text) != null) {
             _clipboardPGN.value = text
         }
     }
@@ -217,7 +271,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     fun acceptClipboardPGN() {
         val pgn = _clipboardPGN.value ?: return
         dismissClipboardBanner()
-        importPGN(pgn, openImmediately = true)
+        importFromInput(pgn, openImmediately = true)
     }
 
     fun handleIntent(intent: Intent?) {
@@ -237,16 +291,35 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
 
         when (intent.action) {
             Intent.ACTION_SEND -> {
-                val shared = intent.getStringExtra(Intent.EXTRA_TEXT)?.trim()
-                if (!shared.isNullOrBlank()) {
-                    if (looksLikePGN(shared)) {
-                        importPGN(shared, openImmediately = true)
+                val extraText = intent.getStringExtra(Intent.EXTRA_TEXT)?.trim()
+                if (!extraText.isNullOrBlank()) {
+                    importFromInput(extraText, openImmediately = true)
+                    return
+                }
+                val streamUri: Uri? = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                    intent.getParcelableExtra(Intent.EXTRA_STREAM, Uri::class.java)
+                } else {
+                    @Suppress("DEPRECATION")
+                    intent.getParcelableExtra(Intent.EXTRA_STREAM)
+                }
+                val clipUri = streamUri ?: intent.clipData?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.uri
+                if (clipUri != null) {
+                    runCatching {
+                        getApplication<Application>().contentResolver.openInputStream(clipUri)?.bufferedReader()?.use { it.readText() }
+                    }.getOrNull()?.let { fileText ->
+                        importFromInput(fileText, openImmediately = true)
+                    }
+                } else {
+                    val clipText = intent.clipData?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.coerceToText(getApplication())?.toString()
+                    if (!clipText.isNullOrBlank()) {
+                        importFromInput(clipText, openImmediately = true)
                     }
                 }
             }
             Intent.ACTION_VIEW -> {
                 val uri: Uri = intent.data ?: return
-                if (uri.scheme == "chessreview") {
+                val scheme = uri.scheme?.lowercase()
+                if (scheme == "chessreview") {
                     when (uri.host?.lowercase()) {
                         "latest" -> fetchGames(openLatestImmediately = true)
                         "user" -> {
@@ -257,15 +330,17 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                             }
                         }
                         "analyze", "import" -> {
-                            val pgn = uri.getQueryParameter("pgn") ?: uri.getQueryParameter("text")
-                            if (!pgn.isNullOrBlank()) importPGN(pgn, openImmediately = true)
+                            val pgn = uri.getQueryParameter("pgn") ?: uri.getQueryParameter("text") ?: uri.getQueryParameter("url")
+                            if (!pgn.isNullOrBlank()) importFromInput(pgn, openImmediately = true)
                         }
                     }
+                } else if (scheme == "http" || scheme == "https") {
+                    importFromInput(uri.toString(), openImmediately = true)
                 } else {
                     runCatching {
                         getApplication<Application>().contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() }
                     }.getOrNull()?.let { text ->
-                        importPGN(text, openImmediately = true)
+                        importFromInput(text, openImmediately = true)
                     }
                 }
             }

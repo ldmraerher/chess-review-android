@@ -18,13 +18,13 @@
 
 ## 3. Instant Zero-Wait Review (Share Sheet / Clipboard)
 
-- **Via Android Share Menu (Recommended):** When a game ends in the Chess.com Android app, tap **Share -> Share PGN** (or Share text) and choose **ChessReview**. The review screen opens immediately.
-- **Via Clipboard:** Copy the PGN in Chess.com and switch to **ChessReview** — a top banner lets you launch analysis in one tap.
+- **Via Android Share Menu (Recommended):** When a game ends in the Chess.com Android app, tap **Share Game** and pick **Analyze with ChessReview** (supports both Chess.com game URLs and PGN shares — resolves live games with zero delay).
+- **Via Clipboard:** Copy a Chess.com game link or PGN and switch to **ChessReview** — a top banner lets you launch analysis in one tap.
 - **Background Notifications:** Enable **Background Match Alerts** in Settings and grant notification permission. `WorkManager` checks periodically (Android system minimum 15-minute interval) and sends a notification when a new finished game appears.
 
 ## 4. Using the Review Board
 
-- **Controls:** Flip board, Jump to start, Previous move, Auto-play, Next move, Jump to end.
-- **Show Follow-Up:** Step through Stockfish 19's recommended best continuation directly on the board.
-- **Explore What-If Moves:** Tap any piece and move it to a legal square to evaluate custom lines live. Tap **Back to Game** to return.
-- **Summary Tab:** Check overall White/Black Accuracy % and counts for `!!`, `!`, `★`, `?!`, `?`, `??`.
+- **Next Key Moment & Smooth Playback:** Tap the green bottom button to walk move by move smoothly toward the next critical turning point (`!!`, `!`, `?!`, `?`, `??`). Customize stepping speed in **Settings -> Move Playback Speed** (`Slow`, `Normal`, `Fast`, `Instant`).
+- **Coach Explanations:** Explains why strong moves work, why mistakes create weaknesses, how your opponent could exploit them, and why Stockfish recommended an alternative.
+- **Retry & Show Follow-Up:** Replay mistakes with hints to find the best move yourself, or play Stockfish's best continuation live on the board.
+- **Explore & Summary:** Play custom lines directly on the board to get live Stockfish 19 evals, or tap **Summary** to inspect overall White/Black Accuracy % and move counts.

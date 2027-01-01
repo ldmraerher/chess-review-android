@@ -301,7 +301,7 @@ fun HomeScreen(viewModel: AppViewModel) {
         PgnImportDialog(
             l10n = l10n,
             onDismiss = { showImport = false },
-            onImport = { pgn -> viewModel.importPGN(pgn, openImmediately = true) }
+            onImport = { raw -> viewModel.importFromInput(raw, openImmediately = true) }
         )
     }
 }

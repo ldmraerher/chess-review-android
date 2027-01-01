@@ -18,13 +18,13 @@
 
 ## 3. Beklemeden Anlık İnceleme (Paylaş Menüsü & Pano)
 
-- **Paylaş Menüsü (En Hızlı Yol):** Chess.com Android uygulamasında maç bitince **Paylaş -> PGN Paylaş** diyerek **ChessReview** uygulamasını seçin; analiz ekranı anında açılır.
-- **Pano Otomatik Algılama:** PGN'i kopyalayıp ChessReview'a geçtiğinizde üstte çıkan **Analiz Et** bildirimine dokunun.
+- **Paylaş Menüsü (En Hızlı Yol):** Chess.com Android uygulamasında maç bitince **Oyunu Paylaş** diyerek **ChessReview'da Analiz Et** seçeneğine dokunun (hem Chess.com maç bağlantılarını hem PGN metin/dosyalarını anında analiz eder).
+- **Pano Otomatik Algılama:** Maç bağlantısını veya PGN'i kopyalayıp ChessReview'a geçtiğinizde üstte çıkan **İncele** bildirimine dokunun.
 - **Arka Plan Bildirimleri:** Ayarlar'dan bildirim izni verin. Android `WorkManager` arka planda periyodik olarak (minimum 15 dk aralıkla) yeni maçları kontrol edip bildirim gönderir.
 
 ## 4. Analiz Ekranını Kullanma
 
-- **Alt Kontroller:** Tahtayı çevir, başa sar, geri, otomatik oynat, ileri, sona git.
-- **En İyi Devamı Gör:** Stockfish'in önerdiği devam yolunu tahtada adım adım oynatın.
-- **Alternatif Hamle Dene:** Tahtada kendi istediğiniz hamleleri oynayarak canlı Stockfish 19 değerlendirmesini görün; **Ana Maça Dön** ile geri dönün.
-- **Özet & Doğruluk:** Beyaz ve Siyah doğruluk yüzdesini ve tüm `!! / ! / ★ / ?! / ? / ??` dağılımını inceleyin.
+- **Sonraki Kritik An & Akıcı Oynatma:** Alt yeşil butona dokunduğunuzda taşlar ışınlanmadan hamle hamle oynayarak sonraki kritik ana (`!!`, `!`, `?!`, `?`, `??`) ilerler. Oynama hızını **Ayarlar -> Hamle Oynama Hızı** (`Yavaş`, `Normal`, `Hızlı`, `Anlık`) üzerinden değiştirebilirsiniz.
+- **Detaylı Koç Anlatımı:** Hamlenin neden iyi/kötü olduğunu, hata yapıldığında rakibin bunu nasıl cezalandırabileceğini ve önerilen en iyi hamlenin mantığını gösterir.
+- **Tekrar Dene & Devamını Gör:** Hatalı hamlelerde ipucu alarak en iyi hamleyi kendiniz deneyebilir veya motorun önerdiği devam yolunu tahtada oynatabilirsiniz.
+- **Serbest Keşif & Özet:** Tahtada kendi hamlelerinizi oynayarak canlı Stockfish 19 değerlendirmesini görün; sağ üstteki **Özet** bölümünden doğruluk yüzdelerini inceleyin.

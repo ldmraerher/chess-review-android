@@ -12,8 +12,10 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
@@ -33,7 +35,9 @@ import androidx.compose.ui.unit.sp
 import com.ldmraerher.chessreview.chess.*
 import com.ldmraerher.chessreview.services.AppViewModel
 import com.ldmraerher.chessreview.services.L10n
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -47,8 +51,10 @@ fun GameReviewScreen(
     val username by viewModel.username.collectAsState()
     val depth by viewModel.analysisDepth.collectAsState()
     val boardTheme by viewModel.boardTheme.collectAsState()
+    val playbackSpeed by viewModel.playbackSpeed.collectAsState()
     val appLanguage by viewModel.appLanguage.collectAsState()
     val l10n = remember(appLanguage) { L10n(appLanguage.resolvedIsTR()) }
+    val coroutineScope = rememberCoroutineScope()
 
     val isAnalyzing by viewModel.reviewEngine.isAnalyzing.collectAsState()
     val progressCur by viewModel.reviewEngine.progressCurrent.collectAsState()
@@ -81,6 +87,11 @@ fun GameReviewScreen(
     var retryHintSquare by remember { mutableStateOf<Int?>(null) }
 
     var customMoves by remember { mutableStateOf<List<Triple<ChessPosition, ChessMove, String>>>(emptyList()) }
+    var playbackJob by remember { mutableStateOf<Job?>(null) }
+    var steppingTargetPly by remember { mutableStateOf<Int?>(null) }
+    var lastStepDirection by remember { mutableIntStateOf(1) }
+    var followUpJob by remember { mutableStateOf<Job?>(null) }
+    var isPlayingFollowUp by remember { mutableStateOf(false) }
 
     val inFollowUp = followUpUCI.isNotEmpty() && followUpIndex > 0
     val inRetry = retryTargetPly != null
@@ -108,7 +119,17 @@ fun GameReviewScreen(
         }
     }
 
+    fun cancelPlayback() {
+        playbackJob?.cancel()
+        playbackJob = null
+        steppingTargetPly = null
+        followUpJob?.cancel()
+        followUpJob = null
+        isPlayingFollowUp = false
+    }
+
     fun exitSubModes() {
+        cancelPlayback()
         followUpUCI = emptyList()
         followUpIndex = 0
         retryTargetPly = null
@@ -119,10 +140,61 @@ fun GameReviewScreen(
         viewModel.reviewEngine.cancelExplore()
     }
 
+    fun navigateStepByStep(targetPly: Int) {
+        cancelPlayback()
+        val clamped = targetPly.coerceIn(-1, totalPlies - 1)
+        val delayMs = playbackSpeed.stepDelayMs
+        if (delayMs == 0L || kotlin.math.abs(clamped - currentPlyIndex) <= 1) {
+            lastStepDirection = if (clamped >= currentPlyIndex) 1 else -1
+            currentPlyIndex = clamped
+            return
+        }
+        steppingTargetPly = clamped
+        playbackJob = coroutineScope.launch {
+            while (currentPlyIndex != clamped) {
+                val dir = if (clamped > currentPlyIndex) 1 else -1
+                lastStepDirection = dir
+                currentPlyIndex += dir
+                if (currentPlyIndex == clamped) break
+                delay(delayMs)
+            }
+            steppingTargetPly = null
+            playbackJob = null
+        }
+    }
+
+    fun toggleFollowUpAutoPlay() {
+        if (isPlayingFollowUp) {
+            followUpJob?.cancel()
+            followUpJob = null
+            isPlayingFollowUp = false
+            return
+        }
+        if (followUpUCI.isEmpty()) return
+        if (followUpIndex >= followUpUCI.size) followUpIndex = 1
+        val delayMs = maxOf(260L, playbackSpeed.stepDelayMs)
+        isPlayingFollowUp = true
+        followUpJob = coroutineScope.launch {
+            while (followUpIndex < followUpUCI.size) {
+                delay(delayMs)
+                if (followUpIndex < followUpUCI.size) followUpIndex++
+            }
+            isPlayingFollowUp = false
+        }
+    }
+
+    DisposableEffect(Unit) {
+        onDispose {
+            cancelPlayback()
+            viewModel.reviewEngine.cancelExplore()
+        }
+    }
+
     BackHandler {
         if (showSummarySheet) {
             showSummarySheet = false
         } else {
+            cancelPlayback()
             viewModel.reviewEngine.cancelExplore()
             onClose()
         }
@@ -347,7 +419,7 @@ fun GameReviewScreen(
 
             // Large Board + Slim EvalBar + Compact Players
             BoxWithConstraints(modifier = Modifier.fillMaxWidth().weight(1f)) {
-                val boardSide = minOf(maxWidth - 36.dp, maxHeight * 0.62f)
+                val boardSide = minOf(maxWidth - 36.dp, maxHeight * 0.54f)
                 Column(
                     verticalArrangement = Arrangement.spacedBy(6.dp),
                     modifier = Modifier.fillMaxSize()
@@ -373,6 +445,8 @@ fun GameReviewScreen(
                                 hintSquare = retryHintSquare,
                                 arrows = arrows,
                                 interactiveEnabled = true,
+                                animationDurationMs = playbackSpeed.glideDurationMs,
+                                shouldAnimateLastMove = lastStepDirection >= 0 || inFollowUp || inExplore || inRetry,
                                 onUserMove = { move ->
                                     val rPly = retryTargetPly
                                     if (rPly != null && rPly < analyzedMoves.size) {
@@ -552,10 +626,19 @@ fun GameReviewScreen(
                                 ) {
                                     Row(verticalAlignment = Alignment.CenterVertically) {
                                         Text("${l10n.followUpMode} ($followUpIndex/${followUpUCI.size})", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 12.sp, modifier = Modifier.weight(1f))
-                                        IconButton(onClick = { if (followUpIndex > 1) followUpIndex-- else exitSubModes() }, modifier = Modifier.size(26.dp)) {
+                                        IconButton(onClick = { toggleFollowUpAutoPlay() }, modifier = Modifier.size(26.dp)) {
+                                            Icon(if (isPlayingFollowUp) Icons.Default.Pause else Icons.Default.PlayArrow, contentDescription = null, tint = Color.White)
+                                        }
+                                        IconButton(onClick = {
+                                            followUpJob?.cancel(); isPlayingFollowUp = false
+                                            if (followUpIndex > 1) followUpIndex-- else exitSubModes()
+                                        }, modifier = Modifier.size(26.dp)) {
                                             Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, contentDescription = null, tint = Color.White)
                                         }
-                                        IconButton(onClick = { if (followUpIndex < followUpUCI.size) followUpIndex++ }, enabled = followUpIndex < followUpUCI.size, modifier = Modifier.size(26.dp)) {
+                                        IconButton(onClick = {
+                                            followUpJob?.cancel(); isPlayingFollowUp = false
+                                            if (followUpIndex < followUpUCI.size) followUpIndex++
+                                        }, enabled = followUpIndex < followUpUCI.size, modifier = Modifier.size(26.dp)) {
                                             Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null, tint = Color.White)
                                         }
                                         Spacer(Modifier.width(4.dp))
@@ -578,24 +661,70 @@ fun GameReviewScreen(
                                     am.classification == MoveClassification.MISTAKE ||
                                     am.classification == MoveClassification.BLUNDER
                                 Column(
-                                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                                    verticalArrangement = Arrangement.spacedBy(7.dp),
                                     modifier = Modifier
                                         .fillMaxWidth()
+                                        .heightIn(max = 160.dp)
                                         .clip(RoundedCornerShape(12.dp))
                                         .background(Color(0xFF2C2A27))
                                         .border(1.dp, am.classification.color.copy(alpha = 0.45f), RoundedCornerShape(12.dp))
+                                        .verticalScroll(rememberScrollState())
                                         .padding(10.dp)
                                 ) {
                                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                        Box(contentAlignment = Alignment.Center, modifier = Modifier.size(28.dp).clip(CircleShape).background(am.classification.color)) {
+                                        Box(contentAlignment = Alignment.Center, modifier = Modifier.size(26.dp).clip(CircleShape).background(am.classification.color)) {
                                             Text(am.classification.badgeText, color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Black)
                                         }
-                                        Column(modifier = Modifier.weight(1f)) {
-                                            val prefix = if (am.color == PieceColor.BLACK) ".." else ""
-                                            Text("${am.moveNumber}.$prefix ${am.san} · ${am.classification.title(l10n.isTR)}", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 13.sp)
-                                            Text(am.comment, color = Color.White.copy(alpha = 0.78f), fontSize = 11.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                                        val prefix = if (am.color == PieceColor.BLACK) ".." else ""
+                                        Text(
+                                            "${am.moveNumber}.$prefix ${am.san} · ${am.classification.title(l10n.isTR)}",
+                                            color = Color.White,
+                                            fontWeight = FontWeight.Bold,
+                                            fontSize = 13.sp,
+                                            modifier = Modifier.weight(1f)
+                                        )
+                                        Text(
+                                            "${am.evalBefore.formattedLabel} → ${am.evalAfter.formattedLabel}",
+                                            color = Color.White.copy(alpha = 0.85f),
+                                            fontSize = 10.sp,
+                                            fontFamily = FontFamily.Monospace,
+                                            fontWeight = FontWeight.Bold,
+                                            modifier = Modifier.clip(RoundedCornerShape(5.dp)).background(Color.White.copy(alpha = 0.09f)).padding(horizontal = 6.dp, vertical = 2.dp)
+                                        )
+                                    }
+
+                                    Text(am.comment, color = Color.White.copy(alpha = 0.92f), fontSize = 12.sp, lineHeight = 16.sp)
+
+                                    am.opponentPlan?.takeIf { it.isNotBlank() }?.let { oppPlan ->
+                                        Row(
+                                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                            verticalAlignment = Alignment.Top,
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .clip(RoundedCornerShape(8.dp))
+                                                .background(Color(0xFFE6732B).copy(alpha = 0.14f))
+                                                .padding(7.dp)
+                                        ) {
+                                            Icon(Icons.Default.Warning, contentDescription = null, tint = Color(0xFFF28538), modifier = Modifier.size(14.dp).padding(top = 1.dp))
+                                            Text(oppPlan, color = Color(0xFFFFDBB8), fontSize = 11.sp, lineHeight = 15.sp)
                                         }
                                     }
+
+                                    am.betterIdea?.takeIf { it.isNotBlank() }?.let { better ->
+                                        Row(
+                                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                            verticalAlignment = Alignment.Top,
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .clip(RoundedCornerShape(8.dp))
+                                                .background(Color(0xFF81B64C).copy(alpha = 0.14f))
+                                                .padding(7.dp)
+                                        ) {
+                                            Icon(Icons.Default.CheckCircle, contentDescription = null, tint = Color(0xFF81B64C), modifier = Modifier.size(14.dp).padding(top = 1.dp))
+                                            Text(better, color = Color(0xFFD9F2BF), fontSize = 11.sp, lineHeight = 15.sp)
+                                        }
+                                    }
+
                                     if (canRetry || (am.bestLineUCI.isNotEmpty() && am.classification != MoveClassification.BOOK)) {
                                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                             if (canRetry) {
@@ -608,6 +737,7 @@ fun GameReviewScreen(
                                                         .clip(RoundedCornerShape(7.dp))
                                                         .background(Color(0xFF3692E7))
                                                         .clickable {
+                                                            cancelPlayback()
                                                             retryTargetPly = am.ply
                                                             retryStatus = 0
                                                             retryPlayedSan = ""
@@ -626,7 +756,12 @@ fun GameReviewScreen(
                                                     modifier = Modifier
                                                         .clip(RoundedCornerShape(7.dp))
                                                         .background(Color(0xFF81B64C))
-                                                        .clickable { followUpUCI = am.bestLineUCI; followUpIndex = 1 }
+                                                        .clickable {
+                                                            cancelPlayback()
+                                                            followUpUCI = am.bestLineUCI
+                                                            followUpIndex = 1
+                                                            toggleFollowUpAutoPlay()
+                                                        }
                                                         .padding(horizontal = 10.dp, vertical = 4.dp)
                                                 )
                                             }
@@ -663,7 +798,7 @@ fun GameReviewScreen(
                                     .clip(RoundedCornerShape(8.dp))
                                     .background(if (sel) Color(0xFF81B64C).copy(alpha = 0.30f) else Color.White.copy(alpha = 0.06f))
                                     .border(1.dp, if (sel) Color(0xFF81B64C) else Color.Transparent, RoundedCornerShape(8.dp))
-                                    .clickable { exitSubModes(); currentPlyIndex = step.ply }
+                                    .clickable { exitSubModes(); navigateStepByStep(step.ply) }
                                     .padding(horizontal = 9.dp, vertical = 6.dp)
                             ) {
                                 if (step.color == PieceColor.WHITE) {
@@ -704,6 +839,7 @@ fun GameReviewScreen(
 
                 IconButton(
                     onClick = {
+                        cancelPlayback()
                         when {
                             inRetry -> exitSubModes()
                             inExplore -> {
@@ -711,7 +847,10 @@ fun GameReviewScreen(
                                 if (customMoves.isEmpty()) viewModel.reviewEngine.cancelExplore()
                             }
                             inFollowUp -> if (followUpIndex > 1) followUpIndex-- else exitSubModes()
-                            currentPlyIndex >= 0 -> currentPlyIndex--
+                            currentPlyIndex >= 0 -> {
+                                lastStepDirection = -1
+                                currentPlyIndex--
+                            }
                         }
                     },
                     enabled = currentPlyIndex >= 0 || inExplore || inFollowUp || inRetry,
@@ -722,12 +861,19 @@ fun GameReviewScreen(
 
                 Button(
                     onClick = {
-                        val nextKey = nextKeyMomentPly
-                        if (nextKey != null) {
-                            exitSubModes()
-                            currentPlyIndex = nextKey
+                        val activeTarget = steppingTargetPly
+                        if (activeTarget != null) {
+                            cancelPlayback()
+                            lastStepDirection = if (activeTarget >= currentPlyIndex) 1 else -1
+                            currentPlyIndex = activeTarget
                         } else {
-                            showSummarySheet = true
+                            val nextKey = nextKeyMomentPly
+                            if (nextKey != null) {
+                                exitSubModes()
+                                navigateStepByStep(nextKey)
+                            } else {
+                                showSummarySheet = true
+                            }
                         }
                     },
                     colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF81B64C), contentColor = Color.Black),
@@ -735,14 +881,23 @@ fun GameReviewScreen(
                     modifier = Modifier.weight(1f).height(42.dp)
                 ) {
                     Text(
-                        if (nextKeyMomentPly != null) l10n.nextKeyMoment else l10n.allMovesDone,
+                        when {
+                            steppingTargetPly != null -> l10n.steppingStatus
+                            nextKeyMomentPly != null -> l10n.nextKeyMoment
+                            else -> l10n.allMovesDone
+                        },
                         fontWeight = FontWeight.Bold,
-                        fontSize = 14.sp,
-                        maxLines = 1
+                        fontSize = 13.sp,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
                     Spacer(Modifier.width(4.dp))
                     Icon(
-                        if (nextKeyMomentPly != null) Icons.Default.FastForward else Icons.Default.BarChart,
+                        when {
+                            steppingTargetPly != null -> Icons.Default.SkipNext
+                            nextKeyMomentPly != null -> Icons.Default.FastForward
+                            else -> Icons.Default.BarChart
+                        },
                         contentDescription = null,
                         modifier = Modifier.size(18.dp)
                     )
@@ -750,10 +905,12 @@ fun GameReviewScreen(
 
                 IconButton(
                     onClick = {
+                        cancelPlayback()
                         if (inFollowUp) {
                             if (followUpIndex < followUpUCI.size) followUpIndex++
                         } else {
                             exitSubModes()
+                            lastStepDirection = 1
                             if (currentPlyIndex < totalPlies - 1) currentPlyIndex++
                         }
                     },
@@ -787,7 +944,7 @@ fun GameReviewScreen(
                             EvalGraphView(moves = analyzedMoves, currentPlyIndex = currentPlyIndex, onSelectPly = { ply ->
                                 showSummarySheet = false
                                 exitSubModes()
-                                currentPlyIndex = ply
+                                navigateStepByStep(ply)
                             })
                         }
                     }
@@ -829,11 +986,11 @@ fun GameReviewScreen(
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                             Text("${wStep.moveNumber}.", color = Color.White.copy(alpha = 0.45f), fontSize = 11.sp, modifier = Modifier.width(26.dp))
                             MovePill(wStep, analyzedMoves.getOrNull(baseIdx), currentPlyIndex == baseIdx, Modifier.weight(1f)) {
-                                showSummarySheet = false; exitSubModes(); currentPlyIndex = baseIdx
+                                showSummarySheet = false; exitSubModes(); navigateStepByStep(baseIdx)
                             }
                             if (bStep != null) {
                                 MovePill(bStep, analyzedMoves.getOrNull(baseIdx + 1), currentPlyIndex == baseIdx + 1, Modifier.weight(1f)) {
-                                    showSummarySheet = false; exitSubModes(); currentPlyIndex = baseIdx + 1
+                                    showSummarySheet = false; exitSubModes(); navigateStepByStep(baseIdx + 1)
                                 }
                             } else {
                                 Spacer(Modifier.weight(1f))

@@ -89,8 +89,8 @@ jobs:
           > **Resmi Değildir & Ücretsizdir:** Bağımsız açık kaynaklı (GPL v3) projedir, Chess.com ile bağlantısı yoktur.
 
           #### What's New / Yenilikler & Düzeltmeler
-          - **EN:** Enlarged modern chessboard with slim eval bar, added **Next Key Moment** navigation (auto-skips routine moves), **Retry Move** with hints, auto-scrolling horizontal move ribbon, dedicated Summary & Graph bottom sheet, and faster opening-book evaluation.
-          - **TR:** Büyütülmüş modern tahta ve ince eval çubuğu, sıradan hamleleri otomatik atlayan **Sonraki Kritik An** geçişi, hatalarda ipuçlu **Tekrar Dene** modu, yatay hamle şeridi, Özet & Grafik penceresi ve daha hızlı açılış analizi eklendi.
+          - **EN:** Added full Share Sheet game-link & PGN support (instant Chess.com callback + TCN decoding with PubAPI fallback), tactical Coach explanations (why moves are good/bad + opponent refutations), smooth step-by-step piece playback with configurable speed in Settings, and refreshed Home UI.
+          - **TR:** Oyunu Paylaş üzerinden Chess.com maç linklerini doğrudan açıp çözme desteği, hamlelerin neden iyi/kötü olduğunu ve rakibin nasıl değerlendirebileceğini açıklayan Koç anlatımı, Ayarlar'dan kontrol edilebilen akıcı adım adım oynatma hızı ve yenilenen Ana Ekran eklendi.
 
           #### Install / Kurulum
           Download `ChessReview-Android.apk` and open it on your Android device (Android 8.0+ / `arm64-v8a`). See [HOW_TO_USE.md](https://github.com/ldmraerher/chess-review-android/blob/main/HOW_TO_USE.md) / [HOW_TO_USE.tr.md](https://github.com/ldmraerher/chess-review-android/blob/main/HOW_TO_USE.tr.md).

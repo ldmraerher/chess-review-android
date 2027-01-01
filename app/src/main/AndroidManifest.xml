@@ -30,10 +30,25 @@
                 <data android:scheme="chessreview" />
             </intent-filter>
 
-            <intent-filter>
+            <intent-filter android:label="@string/share_analyze_label">
                 <action android:name="android.intent.action.SEND" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <data android:mimeType="text/plain" />
+                <data android:mimeType="text/*" />
+                <data android:mimeType="application/x-chess-pgn" />
+                <data android:mimeType="application/pgn" />
+                <data android:mimeType="application/octet-stream" />
+            </intent-filter>
+
+            <intent-filter android:label="@string/share_analyze_label">
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="https" android:host="www.chess.com" android:pathPrefix="/game/" />
+                <data android:scheme="https" android:host="chess.com" android:pathPrefix="/game/" />
+                <data android:scheme="https" android:host="www.chess.com" android:pathPrefix="/live/game/" />
+                <data android:scheme="https" android:host="www.chess.com" android:pathPrefix="/analysis/game/" />
+                <data android:scheme="https" android:host="link.chess.com" />
             </intent-filter>
 
             <intent-filter>
@@ -42,6 +57,7 @@
                 <data android:scheme="content" />
                 <data android:scheme="file" />
                 <data android:mimeType="application/x-chess-pgn" />
+                <data android:mimeType="application/pgn" />
             </intent-filter>
         </activity>
     </application>

@@ -190,7 +190,20 @@ class ReviewEngine {
 
                     val cls = classify(isBook, winLoss, playedBest, onlyGood, sacrificed, deliveredMate)
                     val openingLabel = matchedOp?.let { if (isTR) it.nameTR else it.nameEN }
-                    val comment = makeComment(step.san, bestMoveSAN, cls, evalBefore, evalAfter, openingLabel, isTR)
+                    val explanation = CoachExplainer.explain(
+                        step = step,
+                        posBefore = posBefore,
+                        posAfter = posAfter,
+                        bestMoveUCI = bestMoveUCI,
+                        bestMoveSAN = bestMoveSAN,
+                        bestLineSAN = bestLine?.pvSAN ?: listOf(bestMoveSAN),
+                        afterLines = afterLines,
+                        cls = cls,
+                        evalBefore = evalBefore,
+                        evalAfter = evalAfter,
+                        openingName = openingLabel,
+                        isTR = isTR
+                    )
 
                     val item = AnalyzedMove(
                         ply = step.ply,
@@ -213,7 +226,9 @@ class ReviewEngine {
                         winPctLoss = winLoss,
                         accuracy = acc,
                         classification = cls,
-                        comment = comment,
+                        comment = explanation.summary,
+                        opponentPlan = explanation.opponentPlan,
+                        betterIdea = explanation.betterIdea,
                         openingName = openingLabel
                     )
 
@@ -295,40 +310,5 @@ class ReviewEngine {
         }
         val avg = if (moves.isEmpty()) 0.0 else sum / moves.size
         return SideReviewStats(avg, counts)
-    }
-
-    private fun makeComment(
-        san: String,
-        bestSAN: String,
-        cls: MoveClassification,
-        evalBefore: EngineEval,
-        evalAfter: EngineEval,
-        openingName: String?,
-        isTR: Boolean
-    ): String {
-        if (!isTR) {
-            return when (cls) {
-                MoveClassification.BOOK -> if (openingName != null) "$san is a book move ($openingName)." else "$san is a known opening move."
-                MoveClassification.BRILLIANT -> "$san!! Brilliant sacrifice that keeps the advantage."
-                MoveClassification.GREAT -> "$san! Great move — the only move that holds the position."
-                MoveClassification.BEST -> "$san is the best move."
-                MoveClassification.EXCELLENT -> "$san is an excellent move."
-                MoveClassification.GOOD -> "$san is solid ($bestSAN was slightly stronger)."
-                MoveClassification.INACCURACY -> "$san?! is an inaccuracy — $bestSAN was better (${evalBefore.formattedLabel} -> ${evalAfter.formattedLabel})."
-                MoveClassification.MISTAKE -> "$san? is a mistake — $bestSAN was best (${evalBefore.formattedLabel} -> ${evalAfter.formattedLabel})."
-                MoveClassification.BLUNDER -> "$san?? is a blunder — $bestSAN was much better (${evalBefore.formattedLabel} -> ${evalAfter.formattedLabel})."
-            }
-        }
-        return when (cls) {
-            MoveClassification.BOOK -> if (openingName != null) "$san teori hamlesi ($openingName)." else "$san bilinen bir açılış hamlesi."
-            MoveClassification.BRILLIANT -> "$san!! Parlak fedakârlık — üstünlüğü koruyan yaratıcı hamle."
-            MoveClassification.GREAT -> "$san! Harika — konumu tutan tek kritik hamle."
-            MoveClassification.BEST -> "$san motorun seçtiği en iyi hamle."
-            MoveClassification.EXCELLENT -> "$san çok güçlü bir hamle."
-            MoveClassification.GOOD -> "$san sağlam bir hamle ($bestSAN biraz daha iyiydi)."
-            MoveClassification.INACCURACY -> "$san?! küçük bir kusur — en iyi devam $bestSAN idi (${evalBefore.formattedLabel} → ${evalAfter.formattedLabel})."
-            MoveClassification.MISTAKE -> "$san? hata — $bestSAN oynanmalıydı (${evalBefore.formattedLabel} → ${evalAfter.formattedLabel})."
-            MoveClassification.BLUNDER -> "$san?? büyük hata! $bestSAN çok daha iyiydi (${evalBefore.formattedLabel} → ${evalAfter.formattedLabel})."
-        }
     }
 }

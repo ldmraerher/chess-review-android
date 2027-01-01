@@ -20,6 +20,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.ldmraerher.chessreview.chess.BoardTheme
+import com.ldmraerher.chessreview.chess.PlaybackSpeed
 import com.ldmraerher.chessreview.services.AppLanguage
 import com.ldmraerher.chessreview.services.AppViewModel
 import com.ldmraerher.chessreview.services.L10n
@@ -31,7 +32,8 @@ fun SettingsScreen(viewModel: AppViewModel) {
     val username by viewModel.username.collectAsState()
     val depth by viewModel.analysisDepth.collectAsState()
     val threads by viewModel.engineThreads.collectAsState()
-    val theme by viewModel.boardTheme.collectAsState()
+    val boardTheme by viewModel.boardTheme.collectAsState()
+    val playbackSpeed by viewModel.playbackSpeed.collectAsState()
     val lang by viewModel.appLanguage.collectAsState()
     val notifs by viewModel.notificationsEnabled.collectAsState()
     val clipDetect by viewModel.clipboardAutoDetect.collectAsState()
@@ -114,7 +116,7 @@ fun SettingsScreen(viewModel: AppViewModel) {
                 Text(l10n.boardThemeLabel, color = Color.White.copy(alpha = 0.7f), fontSize = 12.sp)
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     BoardTheme.entries.forEach { t ->
-                        val sel = theme == t
+                        val sel = boardTheme == t
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
                             modifier = Modifier
@@ -131,7 +133,32 @@ fun SettingsScreen(viewModel: AppViewModel) {
                         }
                     }
                 }
-                Text(l10n.engineFooter, color = Color.White.copy(alpha = 0.55f), fontSize = 11.sp)
+
+                Spacer(Modifier.height(6.dp))
+                Text(l10n.moveSpeedLabel, color = Color.White.copy(alpha = 0.7f), fontSize = 12.sp)
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
+                    PlaybackSpeed.entries.forEach { sp ->
+                        val sel = playbackSpeed == sp
+                        Box(
+                            contentAlignment = Alignment.Center,
+                            modifier = Modifier
+                                .weight(1f)
+                                .clip(RoundedCornerShape(8.dp))
+                                .background(if (sel) Color(0xFF81B64C) else Color.White.copy(alpha = 0.1f))
+                                .clickable { viewModel.setPlaybackSpeed(sp) }
+                                .padding(vertical = 8.dp)
+                        ) {
+                            Text(
+                                sp.displayName(l10n.isTR),
+                                color = if (sel) Color.Black else Color.White,
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Bold,
+                                maxLines = 1
+                            )
+                        }
+                    }
+                }
+                Text("${l10n.engineFooter} ${l10n.moveSpeedFooter}", color = Color.White.copy(alpha = 0.55f), fontSize = 11.sp)
             }
         }
 

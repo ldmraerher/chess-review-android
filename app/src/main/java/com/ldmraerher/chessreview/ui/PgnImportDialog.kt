@@ -13,6 +13,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.ldmraerher.chessreview.chess.PGNParser
+import com.ldmraerher.chessreview.services.ChessComApi
 import com.ldmraerher.chessreview.services.L10n
 
 @Composable
@@ -59,7 +60,8 @@ fun PgnImportDialog(
         confirmButton = {
             Button(
                 onClick = {
-                    if (PGNParser.parse(pgnText) == null) {
+                    val isLink = ChessComApi.extractChessComGameURL(pgnText) != null
+                    if (!isLink && PGNParser.parse(pgnText) == null) {
                         errorText = l10n.invalidPGN
                     } else {
                         onImport(pgnText)

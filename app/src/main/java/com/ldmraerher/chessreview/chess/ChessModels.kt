@@ -205,6 +205,8 @@ data class AnalyzedMove(
     val accuracy: Double,
     val classification: MoveClassification,
     val comment: String,
+    val opponentPlan: String? = null,
+    val betterIdea: String? = null,
     val openingName: String?
 ) {
     fun toJson(): JSONObject = JSONObject().apply {
@@ -229,6 +231,8 @@ data class AnalyzedMove(
         put("acc", accuracy)
         put("cls", classification.name)
         put("cmt", comment)
+        if (opponentPlan != null) put("oppPlan", opponentPlan)
+        if (betterIdea != null) put("betterIdea", betterIdea)
         if (openingName != null) put("op", openingName)
     }
 
@@ -259,6 +263,8 @@ data class AnalyzedMove(
                 accuracy = o.optDouble("acc", 100.0),
                 classification = MoveClassification.valueOf(o.getString("cls")),
                 comment = o.optString("cmt", ""),
+                opponentPlan = if (o.has("oppPlan")) o.optString("oppPlan").takeIf { it.isNotBlank() } else null,
+                betterIdea = if (o.has("betterIdea")) o.optString("betterIdea").takeIf { it.isNotBlank() } else null,
                 openingName = if (o.has("op")) o.getString("op") else null
             )
         }
@@ -407,5 +413,19 @@ enum class BoardTheme(val lightLong: Long, val darkLong: Long) {
         TOURNAMENT_BLUE -> if (isTR) "Turnuva Mavi" else "Tournament Blue"
         WALNUT -> if (isTR) "Ahşap" else "Wood"
         DARK_SLATE -> if (isTR) "Koyu Taş" else "Dark Slate"
+    }
+}
+
+enum class PlaybackSpeed(val code: String, val stepDelayMs: Long, val glideDurationMs: Int) {
+    SLOW("slow", 820L, 420),
+    NORMAL("normal", 480L, 250),
+    FAST("fast", 240L, 140),
+    INSTANT("instant", 0L, 0);
+
+    fun displayName(isTR: Boolean): String = when (this) {
+        SLOW -> if (isTR) "Yavaş" else "Slow"
+        NORMAL -> if (isTR) "Normal" else "Normal"
+        FAST -> if (isTR) "Hızlı" else "Fast"
+        INSTANT -> if (isTR) "Anlık" else "Instant"
     }
 }
