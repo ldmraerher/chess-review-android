@@ -94,6 +94,7 @@ enum class MoveClassification(val badgeText: String, val colorLong: Long) {
     GOOD("•", 0xFF7FA650),
     BOOK("📖", 0xFFA88B63),
     INACCURACY("?!", 0xFFF7C631),
+    MISSED("⊘", 0xFFE86140),
     MISTAKE("?", 0xFFE6912C),
     BLUNDER("??", 0xFFCA3431);
 
@@ -107,6 +108,7 @@ enum class MoveClassification(val badgeText: String, val colorLong: Long) {
         GOOD -> if (isTR) "İyi" else "Good"
         BOOK -> if (isTR) "Kitap" else "Book"
         INACCURACY -> if (isTR) "Kusur" else "Inaccuracy"
+        MISSED -> if (isTR) "Kaçırılan Fırsat" else "Missed Win"
         MISTAKE -> if (isTR) "Hata" else "Mistake"
         BLUNDER -> if (isTR) "Büyük Hata" else "Blunder"
     }
@@ -417,9 +419,9 @@ enum class BoardTheme(val lightLong: Long, val darkLong: Long) {
 }
 
 enum class PlaybackSpeed(val code: String, val stepDelayMs: Long, val glideDurationMs: Int) {
-    SLOW("slow", 820L, 420),
-    NORMAL("normal", 480L, 250),
-    FAST("fast", 240L, 140),
+    SLOW("slow", 900L, 380),
+    NORMAL("normal", 560L, 240),
+    FAST("fast", 310L, 130),
     INSTANT("instant", 0L, 0);
 
     fun displayName(isTR: Boolean): String = when (this) {

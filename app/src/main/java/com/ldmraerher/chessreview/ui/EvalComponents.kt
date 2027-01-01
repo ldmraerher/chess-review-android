@@ -133,6 +133,7 @@ fun EvalGraphView(
                     if (m.classification in listOf(
                             MoveClassification.BLUNDER,
                             MoveClassification.MISTAKE,
+                            MoveClassification.MISSED,
                             MoveClassification.BRILLIANT,
                             MoveClassification.GREAT
                         )

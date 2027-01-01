@@ -143,8 +143,9 @@ fun GameReviewScreen(
     fun navigateStepByStep(targetPly: Int) {
         cancelPlayback()
         val clamped = targetPly.coerceIn(-1, totalPlies - 1)
-        val delayMs = playbackSpeed.stepDelayMs
-        if (delayMs == 0L || kotlin.math.abs(clamped - currentPlyIndex) <= 1) {
+        val rawDelayMs = playbackSpeed.stepDelayMs
+        val stepMs = maxOf(rawDelayMs, if (playbackSpeed.glideDurationMs > 0) playbackSpeed.glideDurationMs + 150L else 0L)
+        if (rawDelayMs == 0L || kotlin.math.abs(clamped - currentPlyIndex) <= 1) {
             lastStepDirection = if (clamped >= currentPlyIndex) 1 else -1
             currentPlyIndex = clamped
             return
@@ -156,7 +157,7 @@ fun GameReviewScreen(
                 lastStepDirection = dir
                 currentPlyIndex += dir
                 if (currentPlyIndex == clamped) break
-                delay(delayMs)
+                delay(stepMs)
             }
             steppingTargetPly = null
             playbackJob = null
@@ -214,6 +215,7 @@ fun GameReviewScreen(
                     if (cls == MoveClassification.BRILLIANT ||
                         cls == MoveClassification.GREAT ||
                         cls == MoveClassification.INACCURACY ||
+                        cls == MoveClassification.MISSED ||
                         cls == MoveClassification.MISTAKE ||
                         cls == MoveClassification.BLUNDER
                     ) {
@@ -658,6 +660,7 @@ fun GameReviewScreen(
                             currentAnalyzedMove != null -> {
                                 val am = currentAnalyzedMove
                                 val canRetry = am.classification == MoveClassification.INACCURACY ||
+                                    am.classification == MoveClassification.MISSED ||
                                     am.classification == MoveClassification.MISTAKE ||
                                     am.classification == MoveClassification.BLUNDER
                                 Column(
@@ -1041,13 +1044,18 @@ private fun PlayerBarRow(
         null
     }
 
+    val isTurnToMove = position.sideToMove == color
     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().padding(horizontal = 2.dp)) {
         Box(
             modifier = Modifier
                 .size(16.dp)
                 .clip(RoundedCornerShape(4.dp))
                 .background(if (color == PieceColor.WHITE) Color.White else Color(0xFF3A3733))
-                .border(1.dp, Color.White.copy(alpha = 0.25f), RoundedCornerShape(4.dp))
+                .border(
+                    width = if (isTurnToMove) 2.dp else 1.dp,
+                    color = if (isTurnToMove) Color(0xFF81B64C) else Color.White.copy(alpha = 0.25f),
+                    shape = RoundedCornerShape(4.dp)
+                )
         )
         Spacer(Modifier.width(6.dp))
         Text(name, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)

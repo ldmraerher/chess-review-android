@@ -4,6 +4,18 @@ All notable changes, bug fixes, and improvements for **ChessReview Android** are
 
 ---
 
+## v1.3 — Alternating Animation Fix, Missed Opportunities & Counterfactual Coach
+
+### Fixes / Hata Düzeltmeleri
+- **EN:** Synchronized frame-0 piece hiding and Animatable glide lifecycle in `ChessBoard.kt` so consecutive White/Black playback steps animate one piece cleanly per turn without flicker or overlap.
+- **TR:** `ChessBoard.kt` içindeki ilk kare ve kayma animasyonu senkronize edilerek peş peşe siyah-beyaz hamlelerin birbirine karışması ve sıçrama hatası düzeltildi.
+
+### Improvements / İyileştirmeler
+- **EN:** Added dedicated **Missed Win (`⊘`)** classification and multi-ply variation simulation in Coach explanations showing *what* tactic/material/mate could have been won instead.
+- **TR:** **Kaçırılan Fırsat (`⊘`)** sınıfı ve çok hamleli varyant simülasyonu eklendi; "Eğer şu yerine bunu oynasaydın şunu yapıp şu taşı kazanabilirdin" şeklinde koç açıklaması ve hamle sırası göstergesi eklendi.
+
+---
+
 ## v1.2 — Share Sheet Game Link Import, Coach Reasoning & Animated Playback
 
 ### Features & Improvements / Yenilikler & İyileştirmeler

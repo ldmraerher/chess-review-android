@@ -9,7 +9,57 @@ data class MoveExplanation(
     val betterIdea: String?
 )
 
+data class PvSimulation(
+    val moverCaptures: List<PieceType>,
+    val netMaterialGain: Int,
+    val givesCheck: Boolean,
+    val deliversMate: Boolean,
+    val promotedTo: PieceType?
+) {
+    val bestCapturedPrize: PieceType?
+        get() = moverCaptures.maxByOrNull { it.materialValue }
+}
+
 object CoachExplainer {
+
+    fun simulatePv(startPos: ChessPosition, mover: PieceColor, pvUCI: List<String>, maxPlies: Int = 6): PvSimulation {
+        var pos = startPos
+        val startMat = pos.materialCount(mover) - pos.materialCount(mover.opposite)
+        val capturedByMover = mutableListOf<PieceType>()
+        var sawCheck = false
+        var sawMate = false
+        var promoted: PieceType? = null
+
+        for (uci in pvUCI.take(maxPlies)) {
+            val side = pos.sideToMove
+            val applied = pos.applying(uci) ?: break
+            val next = applied.first
+            val mv = applied.second
+            if (side == mover) {
+                val cap = pos.squares[mv.to]
+                if (cap != null) {
+                    capturedByMover.add(cap.type)
+                } else if (pos.squares[mv.from]?.type == PieceType.PAWN && mv.to == pos.epSquare) {
+                    capturedByMover.add(PieceType.PAWN)
+                }
+                if (mv.promotion != null) promoted = mv.promotion
+                if (next.isInCheck(mover.opposite)) {
+                    sawCheck = true
+                    if (next.legalMoves().isEmpty()) sawMate = true
+                }
+            }
+            pos = next
+        }
+
+        val endMat = pos.materialCount(mover) - pos.materialCount(mover.opposite)
+        return PvSimulation(
+            moverCaptures = capturedByMover,
+            netMaterialGain = endMat - startMat,
+            givesCheck = sawCheck,
+            deliversMate = sawMate,
+            promotedTo = promoted
+        )
+    }
 
     fun explain(
         step: ParsedMoveStep,
@@ -17,7 +67,9 @@ object CoachExplainer {
         posAfter: ChessPosition,
         bestMoveUCI: String,
         bestMoveSAN: String,
+        bestLineUCI: List<String>,
         bestLineSAN: List<String>,
+        bestLineEval: EngineEval?,
         afterLines: List<EngineLineInfo>,
         cls: MoveClassification,
         evalBefore: EngineEval,
@@ -30,6 +82,7 @@ object CoachExplainer {
         val color = step.color
         val opp = color.opposite
         val isError = cls == MoveClassification.INACCURACY ||
+            cls == MoveClassification.MISSED ||
             cls == MoveClassification.MISTAKE ||
             cls == MoveClassification.BLUNDER
 
@@ -50,6 +103,8 @@ object CoachExplainer {
                 color = color,
                 posBefore = posBefore,
                 posAfter = posAfter,
+                bestMoveSAN = bestMoveSAN,
+                bestLineEval = bestLineEval,
                 evalBefore = evalBefore,
                 evalAfter = evalAfter,
                 cls = cls,
@@ -59,16 +114,22 @@ object CoachExplainer {
                 posAfter = posAfter,
                 oppColor = opp,
                 afterLines = afterLines,
+                wasMissedWin = (cls == MoveClassification.MISSED),
                 isTR = isTR
             )
-            val better = explainBestChoice(
+            val counterfactual = explainCounterfactual(
+                playedSAN = san,
                 posBefore = posBefore,
+                mover = color,
                 bestMoveUCI = bestMoveUCI,
                 bestMoveSAN = bestMoveSAN,
+                bestLineUCI = bestLineUCI,
                 bestLineSAN = bestLineSAN,
+                bestLineEval = bestLineEval,
+                isMissed = (cls == MoveClassification.MISSED),
                 isTR = isTR
             )
-            return MoveExplanation(whyBad, oppPlan, better)
+            return MoveExplanation(whyBad, oppPlan, counterfactual)
         }
 
         val whyGood = explainWhyGood(
@@ -85,7 +146,18 @@ object CoachExplainer {
         )
 
         val altIdea = if (cls == MoveClassification.GOOD && bestMoveSAN != san) {
-            explainBestChoice(posBefore, bestMoveUCI, bestMoveSAN, bestLineSAN, isTR)
+            explainCounterfactual(
+                playedSAN = san,
+                posBefore = posBefore,
+                mover = color,
+                bestMoveUCI = bestMoveUCI,
+                bestMoveSAN = bestMoveSAN,
+                bestLineUCI = bestLineUCI,
+                bestLineSAN = bestLineSAN,
+                bestLineEval = bestLineEval,
+                isMissed = false,
+                isTR = isTR
+            )
         } else null
 
         return MoveExplanation(whyGood, null, altIdea)
@@ -97,11 +169,33 @@ object CoachExplainer {
         color: PieceColor,
         posBefore: ChessPosition,
         posAfter: ChessPosition,
+        bestMoveSAN: String,
+        bestLineEval: EngineEval?,
         evalBefore: EngineEval,
         evalAfter: EngineEval,
         cls: MoveClassification,
         isTR: Boolean
     ): String {
+        if (cls == MoveClassification.MISSED) {
+            if (bestLineEval != null && bestLineEval.isMate &&
+                ((color == PieceColor.WHITE && bestLineEval.mateWhite > 0) ||
+                    (color == PieceColor.BLACK && bestLineEval.mateWhite < 0))
+            ) {
+                val m = abs(bestLineEval.mateWhite)
+                return if (isTR) {
+                    "Kritik mat fırsatı kaçtı! $san yerine tahtada $m hamlede zorunlu mat getiren $bestMoveSAN hamlesi vardı."
+                } else {
+                    "Missed checkmate! Instead of $san, $bestMoveSAN forced mate in $m."
+                }
+            }
+            val bestLabel = bestLineEval?.formattedLabel ?: evalBefore.formattedLabel
+            return if (isTR) {
+                "Kaçırılan fırsat! $san oynayarak elindeki güçlü taktik/kazanç şansını kaçırdın ($bestLabel → ${evalAfter.formattedLabel})."
+            } else {
+                "Missed win! $san lets a strong tactical advantage slip away ($bestLabel -> ${evalAfter.formattedLabel})."
+            }
+        }
+
         val movedPiece = posAfter.squares[move.to]
         val hangingNow = hangingPieces(color, posAfter)
         val hangingBeforeSquares = hangingPieces(color, posBefore).map { it.square }.toSet()
@@ -169,6 +263,7 @@ object CoachExplainer {
         posAfter: ChessPosition,
         oppColor: PieceColor,
         afterLines: List<EngineLineInfo>,
+        wasMissedWin: Boolean,
         isTR: Boolean
     ): String? {
         val line = afterLines.firstOrNull() ?: return null
@@ -179,17 +274,19 @@ object CoachExplainer {
 
         val oppSAN = line.pvSAN.firstOrNull() ?: posAfter.san(oppMove)
         val pvPreview = line.pvSAN.take(4).joinToString(" ")
+        val sim = simulatePv(posAfter, oppColor, line.pvUCI, maxPlies = 5)
 
         val givesCheck = oppAfter.isInCheck(oppColor.opposite)
         val captured = posAfter.squares[oppMove.to]
         val forked = forkTargets(oppMove.to, oppColor, oppAfter)
-        val oppMates = line.eval.isMate &&
+        val oppMates = sim.deliversMate || (line.eval.isMate &&
             ((oppColor == PieceColor.WHITE && line.eval.mateWhite > 0) ||
-                (oppColor == PieceColor.BLACK && line.eval.mateWhite < 0))
+                (oppColor == PieceColor.BLACK && line.eval.mateWhite < 0)))
 
+        val prize = sim.bestCapturedPrize
         val motif = when {
             oppMates -> {
-                val m = abs(line.eval.mateWhite)
+                val m = maxOf(1, abs(line.eval.mateWhite))
                 if (isTR) "$m hamlede mat saldırısı başlatabilir" else "launches a forced mate in $m"
             }
             captured != null && captured.type != PieceType.PAWN -> {
@@ -201,6 +298,11 @@ object CoachExplainer {
                 val t1 = pieceName(forked[0].type, isTR)
                 val t2 = pieceName(forked[1].type, isTR)
                 if (isTR) "$t1 ve $t2 taşlarına aynı anda çatal/çifte saldırı kurabilir" else "creates a double attack on $t1 and $t2"
+            }
+            prize != null && sim.netMaterialGain >= 2 -> {
+                val pName = pieceName(prize, isTR)
+                if (isTR) "devamında $pName veya net materyal (+${sim.netMaterialGain}) kazanabilir"
+                else "wins the $pName or +${sim.netMaterialGain} material cleanly"
             }
             givesCheck -> {
                 if (isTR) "şah çekerek inisiyatifi ve saldırıyı eline alabilir" else "seizes the initiative with check and keeps pressing"
@@ -214,9 +316,11 @@ object CoachExplainer {
                 if (th != null) {
                     val sqName = ChessMove.squareName(th.square)
                     val pName = pieceName(th.type, isTR)
-                    if (isTR) "$sqName karesindeki $pName taşına baskı kurup konum üstünlüğü alabilir" else "targets the $pName on $sqName to build strong pressure"
+                    if (isTR) "$sqName karesindeki $pName taşına baskı kurup oyuna tutunabilir" else "targets the $pName on $sqName to build counterplay"
+                } else if (wasMissedWin) {
+                    if (isTR) "bu sayede savunmayı toparlayıp oyunu dengeleyebilir" else "consolidates their defense and escapes"
                 } else {
-                    if (isTR) "hatları açıp en aktif kareleri ele geçirebilir" else "seizes key open squares and active piece coordination"
+                    if (isTR) "aktif kareleri ele geçirip konumsal üstünlük kurabilir" else "seizes active squares and strengthens coordination"
                 }
             }
         }
@@ -224,29 +328,71 @@ object CoachExplainer {
         return if (isTR) {
             "Rakip nasıl değerlendirebilir? $oppSAN oynayarak $motif ($pvPreview)."
         } else {
-            "How opponent can punish: $oppSAN $motif ($pvPreview)."
+            "How opponent can respond: $oppSAN $motif ($pvPreview)."
         }
     }
 
-    private fun explainBestChoice(
+    private fun explainCounterfactual(
+        playedSAN: String,
         posBefore: ChessPosition,
+        mover: PieceColor,
         bestMoveUCI: String,
         bestMoveSAN: String,
+        bestLineUCI: List<String>,
         bestLineSAN: List<String>,
+        bestLineEval: EngineEval?,
+        isMissed: Boolean,
         isTR: Boolean
     ): String? {
         val applied = posBefore.applying(bestMoveUCI)
-            ?: return if (isTR) "Daha iyi olan $bestMoveSAN idi." else "Better was $bestMoveSAN."
+            ?: return if (isTR) "$playedSAN yerine $bestMoveSAN daha güçlüydü." else "Instead of $playedSAN, $bestMoveSAN was stronger."
         val afterBest = applied.first
         val bm = applied.second
-        val mover = posBefore.sideToMove
-        val reason = corePositiveMotif(bm, posBefore, afterBest, mover, isTR)
-        val pvText = bestLineSAN.take(4).joinToString(" ")
+
+        val sim = simulatePv(posBefore, mover, if (bestLineUCI.isEmpty()) listOf(bestMoveUCI) else bestLineUCI, maxPlies = 6)
+        val firstMotif = corePositiveMotif(bm, posBefore, afterBest, mover, isTR).replaceFirstChar { it.lowercaseChar() }
+        val pvText = bestLineSAN.take(5).joinToString(" ")
+
+        val isMateLine = sim.deliversMate || (bestLineEval?.isMate == true &&
+            ((mover == PieceColor.WHITE && bestLineEval.mateWhite > 0) ||
+                (mover == PieceColor.BLACK && bestLineEval.mateWhite < 0)))
+
+        val prize = sim.bestCapturedPrize
+        val directCap = posBefore.squares[bm.to]
+        val promo = sim.promotedTo
+
+        val prizeClause = when {
+            isMateLine -> {
+                val m = maxOf(1, abs(bestLineEval?.mateWhite ?: 3))
+                if (isTR) "rakip şaha karşı $m hamlede zorunlu mat yapabilirdin"
+                else "you could force checkmate in $m moves"
+            }
+            promo != null -> {
+                val pName = pieceName(promo, isTR)
+                if (isTR) "piyonunu $pName olarak terfi ettirip oyunu koparabilirdin"
+                else "you could promote a pawn to a $pName and win decisively"
+            }
+            prize != null && sim.netMaterialGain >= 2 -> {
+                val pName = pieceName(prize, isTR)
+                if (isTR) "$firstMotif — devamında net olarak rakibin $pName taşını kazanabilirdin (+${sim.netMaterialGain} puan)"
+                else "$firstMotif — winning the opponent's $pName cleanly (+${sim.netMaterialGain} material)"
+            }
+            directCap != null -> {
+                val pName = pieceName(directCap.type, isTR)
+                val sqName = ChessMove.squareName(bm.to)
+                if (isTR) "$sqName karesindeki $pName taşını alıp somut kazanç elde edebilirdin"
+                else "you could capture the $pName on $sqName for a concrete advantage"
+            }
+            else -> {
+                if (isTR) "$firstMotif ve konumda ${if (isMissed) "kazandıran" else "belirgin"} üstünlük kurabilirdin"
+                else "you could $firstMotif and seize a clear advantage"
+            }
+        }
 
         return if (isTR) {
-            "Neden $bestMoveSAN daha iyiydi? $reason ($pvText)."
+            "Eğer $playedSAN yerine $bestMoveSAN oynasaydın: $prizeClause ($pvText)."
         } else {
-            "Why $bestMoveSAN was stronger: $reason ($pvText)."
+            "If you played $bestMoveSAN instead of $playedSAN: $prizeClause ($pvText)."
         }
     }
 

@@ -58,25 +58,46 @@ fun ChessBoardView(
     var selectedSquare by remember(fenKey) { mutableStateOf<Int?>(null) }
     var pendingPromo by remember(fenKey) { mutableStateOf<Pair<Int, Int>?>(null) }
 
+    var settledFen by remember { mutableStateOf(fenKey) }
+    var activeGlideFen by remember { mutableStateOf<String?>(null) }
     var glideMove by remember { mutableStateOf<ChessMove?>(null) }
     var glidePiece by remember { mutableStateOf<ChessPiece?>(null) }
     var glideRookMove by remember { mutableStateOf<ChessMove?>(null) }
     var glideRookPiece by remember { mutableStateOf<ChessPiece?>(null) }
-    val glideAnim = remember { Animatable(1f) }
-    var initialized by remember { mutableStateOf(false) }
+    val glideAnim = remember { Animatable(0f) }
+
+    val needsTransition = shouldAnimateLastMove &&
+        animationDurationMs > 10 &&
+        settledFen != fenKey &&
+        lastMove != null &&
+        lastMove.from != lastMove.to &&
+        position.squares[lastMove.to] != null
+
+    val rookDestSq = remember(fenKey, needsTransition, lastMove) {
+        if (!needsTransition || lastMove == null) null
+        else {
+            val gp = position.squares[lastMove.to]
+            if (gp != null && gp.type == PieceType.KING && abs((lastMove.to % 8) - (lastMove.from % 8)) == 2) {
+                val rankBase = (lastMove.from / 8) * 8
+                when {
+                    lastMove.to % 8 == 6 -> rankBase + 5
+                    lastMove.to % 8 == 2 -> rankBase + 3
+                    else -> null
+                }
+            } else null
+        }
+    }
 
     LaunchedEffect(fenKey) {
-        if (!initialized) {
-            initialized = true
-            return@LaunchedEffect
-        }
         val mv = lastMove
         val gp = if (mv != null && mv.from != mv.to) position.squares[mv.to] else null
-        if (!shouldAnimateLastMove || animationDurationMs <= 10 || mv == null || gp == null) {
+        if (!shouldAnimateLastMove || animationDurationMs <= 10 || settledFen == fenKey || mv == null || gp == null) {
             glideMove = null
             glidePiece = null
             glideRookMove = null
             glideRookPiece = null
+            activeGlideFen = null
+            settledFen = fenKey
             glideAnim.snapTo(1f)
             return@LaunchedEffect
         }
@@ -103,7 +124,10 @@ fun ChessBoardView(
             glideRookPiece = null
         }
         glideAnim.snapTo(0f)
+        activeGlideFen = fenKey
         glideAnim.animateTo(1f, tween(durationMillis = animationDurationMs, easing = FastOutSlowInEasing))
+        settledFen = fenKey
+        activeGlideFen = null
         glideMove = null
         glidePiece = null
         glideRookMove = null
@@ -206,9 +230,9 @@ fun ChessBoardView(
                             }
 
                             if (piece != null) {
-                                val hidePrimary = (glideMove?.to == sq)
-                                val hideRook = (glideRookMove?.to == sq)
-                                if (!hidePrimary && !hideRook) {
+                                val hideTransition = needsTransition && (lastMove?.to == sq || rookDestSq == sq)
+                                val hideOverlay = (activeGlideFen == fenKey) && (glideMove?.to == sq || glideRookMove?.to == sq)
+                                if (!hideTransition && !hideOverlay) {
                                     ChessPieceView(piece = piece, size = sqSize * 0.86f)
                                 }
                             }
@@ -268,9 +292,9 @@ fun ChessBoardView(
             }
         }
 
-        val activeGm = glideMove
-        val activeGp = glidePiece
-        if (activeGm != null && activeGp != null) {
+        if (activeGlideFen == fenKey && glideMove != null && glidePiece != null) {
+            val activeGm = glideMove!!
+            val activeGp = glidePiece!!
             val s = squareTopLeftDp(activeGm.from, flipped, sqSize)
             val e = squareTopLeftDp(activeGm.to, flipped, sqSize)
             val t = glideAnim.value
@@ -282,21 +306,28 @@ fun ChessBoardView(
             ) {
                 ChessPieceView(piece = activeGp, size = sqSize * 0.86f)
             }
-        }
 
-        val activeRm = glideRookMove
-        val activeRp = glideRookPiece
-        if (activeRm != null && activeRp != null) {
-            val s = squareTopLeftDp(activeRm.from, flipped, sqSize)
-            val e = squareTopLeftDp(activeRm.to, flipped, sqSize)
-            val t = glideAnim.value
-            val x = s.first + (e.first - s.first) * t
-            val y = s.second + (e.second - s.second) * t
+            val activeRm = glideRookMove
+            val activeRp = glideRookPiece
+            if (activeRm != null && activeRp != null) {
+                val sr = squareTopLeftDp(activeRm.from, flipped, sqSize)
+                val er = squareTopLeftDp(activeRm.to, flipped, sqSize)
+                val xr = sr.first + (er.first - sr.first) * t
+                val yr = sr.second + (er.second - sr.second) * t
+                Box(
+                    modifier = Modifier.offset(x = xr, y = yr).size(sqSize),
+                    contentAlignment = Alignment.Center
+                ) {
+                    ChessPieceView(piece = activeRp, size = sqSize * 0.86f)
+                }
+            }
+        } else if (needsTransition && lastMove != null && position.squares[lastMove.to] != null) {
+            val pos0 = squareTopLeftDp(lastMove.from, flipped, sqSize)
             Box(
-                modifier = Modifier.offset(x = x, y = y).size(sqSize),
+                modifier = Modifier.offset(x = pos0.first, y = pos0.second).size(sqSize),
                 contentAlignment = Alignment.Center
             ) {
-                ChessPieceView(piece = activeRp, size = sqSize * 0.86f)
+                ChessPieceView(piece = position.squares[lastMove.to]!!, size = sqSize * 0.86f)
             }
         }
 

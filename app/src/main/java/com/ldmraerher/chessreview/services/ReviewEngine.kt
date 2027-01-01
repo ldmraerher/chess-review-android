@@ -184,11 +184,20 @@ class ReviewEngine {
                     val isBook = (idx < 14) && (matchedOp != null) && (winLoss <= 2.5)
                     val playedBest = (step.move.uci == bestMoveUCI) || (winLoss <= 0.45)
                     val onlyGood = (secondLine != null) && ((winBest - winSecond) >= 12.0) && (winBest in 20.0..88.0)
-                    val deliveredMate = evalAfter.isMate &&
+                    val bestPv = bestLine?.pvUCI ?: listOf(bestMoveUCI)
+                    val bestSim = CoachExplainer.simulatePv(posBefore, step.color, bestPv, maxPlies = 6)
+                    val bestWinningMate = (bestLine?.eval?.isMate == true) &&
+                        ((step.color == PieceColor.WHITE && bestLine.eval.mateWhite > 0) ||
+                            (step.color == PieceColor.BLACK && bestLine.eval.mateWhite < 0))
+                    val playedMates = evalAfter.isMate &&
                         ((step.color == PieceColor.WHITE && evalAfter.mateWhite > 0) ||
                             (step.color == PieceColor.BLACK && evalAfter.mateWhite < 0))
+                    val missedMate = bestWinningMate && !playedMates && !playedBest
+                    val missedBigWin = !playedBest && (winBest >= 76.0 && winAfter < 68.0) && (winAfter >= 42.0)
+                    val missedTactic = !playedBest && (winBest - winAfter >= 9.0) && (winAfter >= 46.0) && (bestSim.netMaterialGain >= 2)
+                    val isMissedOpportunity = missedMate || missedBigWin || missedTactic
 
-                    val cls = classify(isBook, winLoss, playedBest, onlyGood, sacrificed, deliveredMate)
+                    val cls = classify(isBook, winLoss, playedBest, onlyGood, sacrificed, playedMates, isMissedOpportunity)
                     val openingLabel = matchedOp?.let { if (isTR) it.nameTR else it.nameEN }
                     val explanation = CoachExplainer.explain(
                         step = step,
@@ -196,7 +205,9 @@ class ReviewEngine {
                         posAfter = posAfter,
                         bestMoveUCI = bestMoveUCI,
                         bestMoveSAN = bestMoveSAN,
+                        bestLineUCI = bestPv,
                         bestLineSAN = bestLine?.pvSAN ?: listOf(bestMoveSAN),
+                        bestLineEval = bestLine?.eval,
                         afterLines = afterLines,
                         cls = cls,
                         evalBefore = evalBefore,
@@ -286,13 +297,15 @@ class ReviewEngine {
         playedBest: Boolean,
         onlyGood: Boolean,
         sacrificed: Boolean,
-        deliveredMate: Boolean
+        deliveredMate: Boolean,
+        missedOpportunity: Boolean
     ): MoveClassification {
         if (isBook) return MoveClassification.BOOK
         if (deliveredMate) return if (playedBest) MoveClassification.BEST else MoveClassification.EXCELLENT
         if (sacrificed && winLoss <= 2.2) return MoveClassification.BRILLIANT
         if (playedBest && onlyGood) return MoveClassification.GREAT
         if (playedBest || winLoss <= 0.5) return MoveClassification.BEST
+        if (missedOpportunity) return MoveClassification.MISSED
         if (winLoss <= 2.0) return MoveClassification.EXCELLENT
         if (winLoss <= 5.0) return MoveClassification.GOOD
         if (winLoss <= 10.0) return MoveClassification.INACCURACY

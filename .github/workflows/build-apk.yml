@@ -89,8 +89,8 @@ jobs:
           > **Resmi Değildir & Ücretsizdir:** Bağımsız açık kaynaklı (GPL v3) projedir, Chess.com ile bağlantısı yoktur.
 
           #### What's New / Yenilikler & Düzeltmeler
-          - **EN:** Added full Share Sheet game-link & PGN support (instant Chess.com callback + TCN decoding with PubAPI fallback), tactical Coach explanations (why moves are good/bad + opponent refutations), smooth step-by-step piece playback with configurable speed in Settings, and refreshed Home UI.
-          - **TR:** Oyunu Paylaş üzerinden Chess.com maç linklerini doğrudan açıp çözme desteği, hamlelerin neden iyi/kötü olduğunu ve rakibin nasıl değerlendirebileceğini açıklayan Koç anlatımı, Ayarlar'dan kontrol edilebilen akıcı adım adım oynatma hızı ve yenilenen Ana Ekran eklendi.
+          - **EN:** Fixed consecutive White/Black board animation timing & frame sync; added **Missed Win (`⊘`)** classification with multi-ply "If you played X instead, you could win Y" Coach insights; active-turn highlight on player bars; full Share Sheet game link & TCN resolver.
+          - **TR:** Peş peşe siyah/beyaz hamlelerde animasyon karışıklığı ve ilk kare sıçraması düzeltildi; "Eğer şunu oynasaydın şunu kazanabilirdin" mantığıyla **Kaçırılan Fırsat (`⊘`)** koç analizi ve aktif sıra göstergesi eklendi.
 
           #### Install / Kurulum
           Download `ChessReview-Android.apk` and open it on your Android device (Android 8.0+ / `arm64-v8a`). See [HOW_TO_USE.md](https://github.com/ldmraerher/chess-review-android/blob/main/HOW_TO_USE.md) / [HOW_TO_USE.tr.md](https://github.com/ldmraerher/chess-review-android/blob/main/HOW_TO_USE.tr.md).
